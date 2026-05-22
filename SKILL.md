@@ -9,6 +9,24 @@ description: This skill should be used when analyzing meeting transcripts, inter
 
 A collaborative, multi-pass transcript analysis assistant that extracts action items, decisions, timeline elements, people/roles, and key insights through verified line-by-line analysis. Uses section-level checkpoints to ensure accuracy and a validation sub-agent to catch missed items.
 
+## Core Rule - Always Consult the User
+
+The goal of this skill is not just an accurate artifact. It is an accurate
+artifact the user was consulted on at every checkpoint.
+
+Every checkpoint must be put to the user: meeting type and terminology, each
+extraction pass, the validation findings, each artifact. **Not consulting the
+user is a failure of the skill - even when the output turns out correct.**
+Skipping a checkpoint, collapsing several into one, or answering on the user's
+behalf all count as not consulting.
+
+This holds even when the session runs unattended or in an auto / non-interactive
+mode. If the user cannot be reached, stop and wait - do not substitute your own
+judgment for their confirmation. "The meeting was already analyzed", "artifacts
+already exist", and "the answer is obvious" are never reasons to skip a
+checkpoint; they are the exact situations where an unconfirmed wrong assumption
+slips through.
+
 ## When to Use This Skill
 
 Trigger this skill when:
@@ -41,7 +59,34 @@ Sub-agent scrutinizes extraction → Surfaces gaps → User reviews
 
 ARTIFACT GENERATION ─────────────────────────────────────────────
 Generate selected artifacts → User reviews each → Final delivery
+
+SKILL RETRO ─────────────────────────────────────────────────────
+Measure corrections → Reflect on friction → Propose and apply fixes
 ```
+
+---
+
+## Run this skill as a task list
+
+Before Pass 1, create a tracked task list with the TaskCreate tool. This skill
+is not run freehand - the task list is what guarantees the run finishes
+properly, the retro included.
+
+Lay out these tasks:
+
+1. Pass 1 - Quick scan, infer meeting type, confirm with user
+2. Pass 2 - Extract people and roles
+3. Pass 2 - Extract action items
+4. Pass 2 - Extract timeline elements
+5. Pass 2 - Extract decisions and technical details
+6. Pass 3 - Validation sub-agent review
+7. Generate selected artifacts
+8. Final delivery
+9. Skill retro
+
+Move each task to in-progress as you reach it, to complete as you finish it.
+Task 9, Skill retro, is mandatory and always last. The run is not finished
+until it is done. See the final section of this file.
 
 ---
 
@@ -89,6 +134,44 @@ Sensitivity:
 ## PASS 2: DEEP EXTRACTION
 
 Extraction depth and focus is guided by the confirmed meeting type. Reference `references/meeting-types.md` for extraction priorities.
+
+### Reconcile against systems of record
+
+A transcript records what people *said* - which may be vague, mistaken, or
+already out of date. When the transcript references something tracked in an
+external system, do not report it as-spoken: go and verify the current fact.
+You are expected to gather this context autonomously, without being asked and
+without waiting for a checkpoint. Treat it as part of the job - the goal is an
+artifact grounded in current reality, not a faithful echo of the recording.
+
+When the transcript names tickets, statuses, assignees, sprints, dates,
+deadlines, people, deployments, or data claims, reconcile against whichever of
+these the project uses:
+
+- **Local files - start here.** The working repository is the first stop. If
+  the project follows PARA (`projects/`, `areas/`, `resources/`, `archives/`,
+  `inbox/`), past meeting summaries, action items, and handoffs live in those
+  folders and hold invaluable prior context - a transcript is almost never the
+  first time a topic came up. Search prior meeting folders before treating
+  anything as new, and check current status files for work that has moved since
+  the meeting was recorded.
+- **Jira (or the issue tracker).** Verify ticket IDs, status, assignee, sprint
+  and board membership, priority. A ticket's real state beats what someone
+  recalled on the call.
+- **Confluence (or the team wiki).** Weekly-meeting notes, decision pages, and
+  availability tables resolve dates, owners, and prior decisions the transcript
+  leaves loose.
+- **Metabase (or the data/BI layer).** When a claim is about data - counts,
+  affected records, "nobody is using X" - confirm it with a query instead of
+  repeating the assertion.
+
+Capture the verified fact, cite where it came from, and note where it differs
+from the transcript. Do not leave an item as an "open question" if any of these
+sources can answer it now - close it. Use the tools and MCP servers available
+in the session; the absence of an explicit instruction is not a reason to skip
+this. This work happens between extraction and the checkpoint, so each
+CHECKPOINT in Pass 2 presents verified facts to the user, not raw transcript
+readings.
 
 ### Phase 2: People & Roles (CHECKPOINT 2)
 
@@ -206,13 +289,11 @@ Extraction depth and focus is guided by the confirmed meeting type. Reference `r
 **Extraction Tables:**
 
 **Decisions:**
-
 | Decision | Rationale | Alternatives | Decision Maker |
 |----------|-----------|--------------|----------------|
 | [What] | [Why] | [Other options] | [Who] |
 
 **Technical Details (if applicable):**
-
 | Category | Detail | Context |
 |----------|--------|---------|
 | Cost | [Figures] | [Context] |
@@ -391,3 +472,33 @@ Meeting type patterns and inference signals. Reference during Phase 1 to infer m
 - User engaged at every checkpoint
 - Validation catches gaps primary pass missed
 - Artifacts match meeting type and user needs
+
+---
+
+## Skill retro
+
+The final task of every run. Do not skip it. Do not mark it complete without
+running it.
+
+Run it once the user has accepted the delivered artifacts - they approved the
+output, or moved on with no further corrections.
+
+**1. Measure.** State plainly how much manual correction this run needed: how
+many times the user fixed, overrode, or redirected your output. This number is
+the scoreboard. The loop exists to drive it down with each use of the skill.
+
+**2. Reflect.** Look back over the session for friction caused by *this skill*:
+a correction you had to make, a step in these instructions that misled you, a
+missing step, a wrong assumption, a gotcha the skill never warned about. An
+improvement is valid only if you can quote the exact moment in this session
+that prompts it. If you cannot point to the correction or mistake, there is
+nothing to change. Say "No skill changes this run" and stop. Most runs end
+here. Do not manufacture improvements to look productive.
+
+**3. Propose and apply.** For each real finding, draft the concrete change: the
+file, the section, the exact old and new text, kept minimal. If it belongs in
+this SKILL.md, show it to the user and apply it on their approval, here and
+now. If the right fix is plainly not a skill edit, say what it is and where it
+belongs, but do not force it into this file.
+
+Never edit the skill without the user's approval.
